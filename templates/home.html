@@ -1,0 +1,163 @@
+{% extends 'base.html' %}
+
+{% block title %}AeroPredict - Rainfall Prediction Platform{% endblock %}
+
+{% block content %}
+<div class="container animate-fade-in">
+    <!-- Hero Banner Section -->
+    <section class="hero-section">
+        <div class="hero-text">
+            <h1 class="animate-slide-up">Predict Rainfall with Machine Learning Precision</h1>
+            <p class="animate-slide-up" style="animation-delay: 0.1s;">
+                AeroPredict leverages an advanced Random Forest ensemble classifier trained on historical atmospheric data to predict local precipitation likelihood. Provide current meteorological variables to run real-time inference.
+            </p>
+            <div class="hero-actions animate-slide-up" style="animation-delay: 0.2s;">
+                <a href="{{ url_for('predict') }}" class="btn-primary">
+                    <svg style="width:1.25rem; height:1.25rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                    </svg>
+                    Start Prediction
+                </a>
+                <a href="{{ url_for('dashboard') }}" class="btn-secondary">
+                    <svg style="width:1.25rem; height:1.25rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
+                    </svg>
+                    View Analytics
+                </a>
+            </div>
+            
+            <!-- Statistical metrics row -->
+            <div class="stats-mini-grid animate-slide-up" style="animation-delay: 0.3s;">
+                <div class="stat-mini-card">
+                    <div class="stat-mini-value">{{ total_predictions }}</div>
+                    <div class="stat-mini-label">Total Runs</div>
+                </div>
+                <div class="stat-mini-card">
+                    <div class="stat-mini-value">94.2%</div>
+                    <div class="stat-mini-label">Model ROC-AUC</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="hero-image-container animate-fade-in" style="animation-delay: 0.2s;">
+            <img src="{{ url_for('static', filename='images/weather.jpg') }}" alt="AeroPredict Weather Background" class="hero-image">
+        </div>
+    </section>
+
+    <!-- Machine Learning Model Details Section -->
+    <section class="model-details-section">
+        <h2 class="section-title">Machine Learning Model Details</h2>
+        
+        <div class="features-grid">
+            <!-- Model Metadata Card -->
+            <div class="glass-card">
+                <div class="feature-icon-wrapper">
+                    <svg style="width:1.75rem; height:1.75rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/>
+                    </svg>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">Core Architecture</h3>
+                <ul class="info-list">
+                    <li><strong>Algorithm:</strong> Random Forest Classifier</li>
+                    <li><strong>Prediction Type:</strong> Binary Classification ("Rain" vs "No Rain")</li>
+                    <li><strong>Model State:</strong> Loaded and Pre-compiled (.pkl)</li>
+                    <li><strong>Ensemble Size:</strong> 100+ Decision Trees voting in parallel</li>
+                    <li><strong>Optimization:</strong> Entropy/Gini Criterion with Bootstrapping</li>
+                </ul>
+            </div>
+
+            <!-- Input Features List Card -->
+            <div class="glass-card">
+                <div class="feature-icon-wrapper">
+                    <svg style="width:1.75rem; height:1.75rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/>
+                    </svg>
+                </div>
+                <h3 style="text-align: center; margin-bottom: 1rem;">Input Meteorological Features</h3>
+                <ul class="info-list">
+                    <li><strong>Pressure:</strong> Barometric pressure in hPa</li>
+                    <li><strong>Dew Point:</strong> Moisture saturation temp in °C</li>
+                    <li><strong>Humidity:</strong> Atmospheric relative humidity (%)</li>
+                    <li><strong>Cloud Cover:</strong> Percentage sky cover (%)</li>
+                    <li><strong>Sunshine:</strong> Daily sunshine duration in hours</li>
+                    <li><strong>Wind Direction:</strong> Wind source angle (0° - 360°)</li>
+                    <li><strong>Wind Speed:</strong> Wind velocity in km/h</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Styled Workflow Diagram -->
+        <div class="glass-card" style="margin-top: 2rem;">
+            <h3 style="text-align: center; margin-bottom: 1.5rem; font-size: 1.35rem;">Model Execution & Prediction Workflow</h3>
+            
+            <div class="workflow-container">
+                <div class="workflow-step">
+                    <span class="step-num">1</span>
+                    <h4 class="step-title">Meteorological Inputs</h4>
+                    <p class="step-desc">7 input parameters are collected via sliders/inputs and validated in Flask.</p>
+                </div>
+                
+                <span class="workflow-arrow">&#10142;</span>
+                
+                <div class="workflow-step">
+                    <span class="step-num">2</span>
+                    <h4 class="step-title">Random Forest Classifier</h4>
+                    <p class="step-desc">Features pass through multiple independent decision trees loaded from the PKL file.</p>
+                </div>
+                
+                <span class="workflow-arrow">&#10142;</span>
+                
+                <div class="workflow-step">
+                    <span class="step-num">3</span>
+                    <h4 class="step-title">Probability Voting</h4>
+                    <p class="step-desc">Individual tree votes are aggregated to calculate class probabilities using `predict_proba()`.</p>
+                </div>
+                
+                <span class="workflow-arrow">&#10142;</span>
+                
+                <div class="workflow-step">
+                    <span class="step-num">4</span>
+                    <h4 class="step-title">AeroPredict Verdict</h4>
+                    <p class="step-desc">Returns predicted state ("Rain"/"No Rain") with confidence score and dynamic explanations.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Additional features description -->
+    <section style="margin: 4rem 0;">
+        <h2 class="section-title">Key Platform Features</h2>
+        <div class="features-grid">
+            <div class="glass-card feature-card">
+                <div class="feature-icon-wrapper">
+                    <svg style="width:1.5rem; height:1.5rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+                    </svg>
+                </div>
+                <h3>Confidence Analysis</h3>
+                <p>Computes classification confidence level using ensemble probability outputs. Visualized through glowing circular gauges.</p>
+            </div>
+            
+            <div class="glass-card feature-card">
+                <div class="feature-icon-wrapper">
+                    <svg style="width:1.5rem; height:1.5rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
+                    </svg>
+                </div>
+                <h3>Explanation Engine</h3>
+                <p>Provides human-interpretable reasoning detailing why the algorithm generated the specific precipitation verdict.</p>
+            </div>
+            
+            <div class="glass-card feature-card">
+                <div class="feature-icon-wrapper">
+                    <svg style="width:1.5rem; height:1.5rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/>
+                    </svg>
+                </div>
+                <h3>Analytics Dashboard</h3>
+                <p>Plots model predictions over time, distribution counts, model feature importances, and logs user-defined actual accuracy metrics.</p>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

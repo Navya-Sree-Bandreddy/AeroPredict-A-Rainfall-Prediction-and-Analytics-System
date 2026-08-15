@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+
+{% block title %}AeroPredict - Input Weather Variables{% endblock %}
+
+{% block content %}
+<div class="container animate-fade-in">
+    <div class="form-container">
+        <div class="form-title-group">
+            <h2>Rainfall Prediction Form</h2>
+            <p style="color: var(--text-secondary); margin-top: 0.5rem;">
+                Adjust the atmospheric variables below. The application will compute prediction likelihood using the loaded Random Forest model.
+            </p>
+        </div>
+
+        {% if error %}
+        <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 0.75rem; padding: 1rem; color: #fca5a5; margin-bottom: 1.5rem;">
+            <strong>Error:</strong> {{ error }}
+        </div>
+        {% endif %}
+
+        <!-- Input Form Glass Card -->
+        <form method="POST" action="{{ url_for('predict') }}" id="prediction-form" class="glass-card">
+            
+            <div class="form-grid">
+                
+                <!-- Pressure -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="pressure">Barometric Pressure (hPa)</label>
+                        <span class="form-value-badge" id="pressure-badge">1015.0</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="pressure" name="pressure" min="990" max="1040" step="0.1" value="1015.0">
+                        <input type="number" class="number-input" id="pressure_num" min="990" max="1040" step="0.1" value="1015.0">
+                    </div>
+                    <span class="form-info-text">Typical ranges: 990 - 1040 hPa. Low pressure encourages precipitation.</span>
+                </div>
+
+                <!-- Dewpoint -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="dewpoint">Dew Point Temperature (°C)</label>
+                        <span class="form-value-badge" id="dewpoint-badge">18.0</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="dewpoint" name="dewpoint" min="0" max="30" step="0.1" value="18.0">
+                        <input type="number" class="number-input" id="dewpoint_num" min="0" max="30" step="0.1" value="18.0">
+                    </div>
+                    <span class="form-info-text">Temperature at which water droplets begin to condense.</span>
+                </div>
+
+                <!-- Humidity -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="humidity">Relative Humidity (%)</label>
+                        <span class="form-value-badge" id="humidity-badge">75%</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="humidity" name="humidity" min="50" max="100" step="1" value="75">
+                        <input type="number" class="number-input" id="humidity_num" min="50" max="100" step="1" value="75">
+                    </div>
+                    <span class="form-info-text">Moisture percentage in air. High humidity increases rain likelihood.</span>
+                </div>
+
+                <!-- Cloud Cover -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="cloud">Cloud Cover (%)</label>
+                        <span class="form-value-badge" id="cloud-badge">60%</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="cloud" name="cloud" min="0" max="100" step="1" value="60">
+                        <input type="number" class="number-input" id="cloud_num" min="0" max="100" step="1" value="60">
+                    </div>
+                    <span class="form-info-text">Percentage of sky covered by clouds.</span>
+                </div>
+
+                <!-- Sunshine -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="sunshine">Sunshine Duration (hours)</label>
+                        <span class="form-value-badge" id="sunshine-badge">5.0</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="sunshine" name="sunshine" min="0" max="12" step="0.1" value="5.0">
+                        <input type="number" class="number-input" id="sunshine_num" min="0" max="12" step="0.1" value="5.0">
+                    </div>
+                    <span class="form-info-text">Expected hours of direct sunlight. Lower values mean heavy clouds.</span>
+                </div>
+
+                <!-- Wind Speed -->
+                <div class="form-group">
+                    <div class="form-label-row">
+                        <label class="form-label" for="windspeed">Wind Speed (km/h)</label>
+                        <span class="form-value-badge" id="windspeed-badge">20.0</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="windspeed" name="windspeed" min="0" max="60" step="0.1" value="20.0">
+                        <input type="number" class="number-input" id="windspeed_num" min="0" max="60" step="0.1" value="20.0">
+                    </div>
+                    <span class="form-info-text">Average speed of wind in km/h.</span>
+                </div>
+
+                <!-- Wind Direction -->
+                <div class="form-group form-group-full">
+                    <div class="form-label-row">
+                        <label class="form-label" for="winddirection">Wind Direction (degrees)</label>
+                        <span class="form-value-badge" id="winddirection-badge">90°</span>
+                    </div>
+                    <div class="input-container">
+                        <input type="range" class="range-slider" id="winddirection" name="winddirection" min="0" max="360" step="1" value="90">
+                        <input type="number" class="number-input" id="winddirection_num" min="0" max="360" step="1" value="90">
+                    </div>
+                    <span class="form-info-text">Source direction of wind: North (0°/360°), East (90°), South (180°), West (270°).</span>
+                </div>
+                
+            </div>
+
+            <!-- Form Actions -->
+            <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+                <button type="button" class="btn-secondary" onclick="resetForm()">Reset Defaults</button>
+                <button type="submit" class="btn-primary">
+                    <svg style="width:1.25rem; height:1.25rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+                    </svg>
+                    Evaluate Rainfall
+                </button>
+            </div>
+            
+        </form>
+    </div>
+</div>
+
+<!-- JS coupling range sliders and numbers, and dynamically updating card gradient -->
+<script>
+    const form = document.getElementById('prediction-form');
+    
+    // Sliders list
+    const features = [
+        { id: 'pressure', unit: '' },
+        { id: 'dewpoint', unit: '°C' },
+        { id: 'humidity', unit: '%' },
+        { id: 'cloud', unit: '%' },
+        { id: 'sunshine', unit: 'h' },
+        { id: 'winddirection', unit: '°' },
+        { id: 'windspeed', unit: ' km/h' }
+    ];
+
+    function updateGradient() {
+        const humidity = parseInt(document.getElementById('humidity').value);
+        const cloud = parseInt(document.getElementById('cloud').value);
+        
+        // High humidity & cloud cover = Dark Stormy Blue Theme
+        if (humidity > 78 && cloud > 69) {
+            form.style.background = 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(30, 27, 75, 0.85) 100%)';
+            form.style.borderColor = 'rgba(99, 102, 241, 0.25)';
+            form.style.boxShadow = '0 15px 35px rgba(0, 0, 0, 0.4), 0 0 20px rgba(99, 102, 241, 0.1) inset';
+        } 
+        // Dry & sunny = Warm Cyan/Gold Theme
+        else if (humidity < 60 && cloud < 40) {
+            form.style.background = 'linear-gradient(135deg, rgba(17, 24, 39, 0.8) 0%, rgba(8, 51, 68, 0.8) 100%)';
+            form.style.borderColor = 'rgba(6, 182, 212, 0.25)';
+            form.style.boxShadow = '0 15px 35px rgba(0, 0, 0, 0.4), 0 0 20px rgba(6, 182, 212, 0.1) inset';
+        } 
+        // Default Glassmorphic state
+        else {
+            form.style.background = 'var(--glass-bg)';
+            form.style.borderColor = 'var(--glass-border)';
+            form.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.25)';
+        }
+    }
+
+    features.forEach(feat => {
+        const slider = document.getElementById(feat.id);
+        const num = document.getElementById(feat.id + '_num');
+        const badge = document.getElementById(feat.id + '-badge');
+
+        function syncValue(val) {
+            slider.value = val;
+            num.value = val;
+            badge.innerText = val + feat.unit;
+            updateGradient();
+        }
+
+        slider.addEventListener('input', (e) => {
+            syncValue(e.target.value);
+        });
+
+        num.addEventListener('change', (e) => {
+            let val = parseFloat(e.target.value);
+            const min = parseFloat(slider.min);
+            const max = parseFloat(slider.max);
+            
+            if (isNaN(val)) val = parseFloat(slider.value);
+            if (val < min) val = min;
+            if (val > max) val = max;
+            
+            syncValue(val);
+        });
+        
+        // Initial setup
+        badge.innerText = slider.value + feat.unit;
+    });
+
+    function resetForm() {
+        const defaults = {
+            'pressure': 1015.0,
+            'dewpoint': 18.0,
+            'humidity': 75,
+            'cloud': 60,
+            'sunshine': 5.0,
+            'winddirection': 90,
+            'windspeed': 20.0
+        };
+
+        Object.keys(defaults).forEach(key => {
+            const slider = document.getElementById(key);
+            const num = document.getElementById(key + '_num');
+            const badge = document.getElementById(key + '-badge');
+            const unit = features.find(f => f.id === key).unit;
+
+            slider.value = defaults[key];
+            num.value = defaults[key];
+            badge.innerText = defaults[key] + unit;
+        });
+
+        updateGradient();
+    }
+
+    // Call once on load
+    updateGradient();
+</script>
+{% endblock %}

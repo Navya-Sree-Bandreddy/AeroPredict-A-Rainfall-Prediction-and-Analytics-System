@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+
+{% block title %}AeroPredict - Verdict & Confidence{% endblock %}
+
+{% block content %}
+<div class="container animate-fade-in">
+    <div class="result-container">
+        
+        <!-- Prediction Status Card -->
+        <div class="glass-card prediction-status-card {% if record['prediction'] == 'Rain' %}rainy-result{% else %}sunny-result{% endif %}">
+            
+            <!-- Dynamic SVG Weather Icon -->
+            <div class="weather-animation-container">
+                {% if record['prediction'] == 'Rain' %}
+                <!-- Rainy Cloud Icon -->
+                <svg class="weather-svg" viewBox="0 0 64 64">
+                    <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Cloud -->
+                        <path fill="rgba(99, 102, 241, 0.15)" stroke="url(#rainy-grad)" d="M46 36a10 10 0 0 0-3.58-19.34 14 14 0 0 0-26.84 3A10 10 0 0 0 18 36h28z" />
+                        <!-- Rain Drops -->
+                        <g class="rain-drops" stroke="#6366f1" stroke-width="4">
+                            <path d="M24 44v4" />
+                            <path d="M32 46v4" />
+                            <path d="M40 44v4" />
+                        </g>
+                    </g>
+                </svg>
+                {% else %}
+                <!-- Sunny Cloud Icon -->
+                <svg class="weather-svg" viewBox="0 0 64 64">
+                    <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                        <!-- Sun -->
+                        <circle class="sun-spin" fill="rgba(251, 191, 36, 0.15)" stroke="#06b6d4" cx="38" cy="22" r="10" />
+                        <!-- Cloud -->
+                        <path fill="rgba(6, 182, 212, 0.1)" stroke="url(#sunny-grad)" d="M46 38a8 8 0 0 0-2.86-15.47 11 11 0 0 0-21.07 2.4 8 8 0 0 0 2.93 13.07h21z" />
+                    </g>
+                </svg>
+                {% endif %}
+            </div>
+
+            <!-- Prediction Result Text -->
+            <h2 class="prediction-text">
+                {% if record['prediction'] == 'Rain' %}
+                Rain Expected
+                {% else %}
+                No Rain Expected
+                {% endif %}
+            </h2>
+            
+            <p style="color: var(--text-secondary); font-size: 1rem;">Atmospheric Analysis Completed</p>
+
+            <!-- Circular Confidence Gauge -->
+            <div class="gauge-wrapper">
+                <svg class="gauge-svg" viewBox="0 0 150 150">
+                    <circle class="gauge-bg" cx="75" cy="75" r="68" />
+                    <circle class="gauge-progress" id="progress-circle" cx="75" cy="75" r="68" />
+                </svg>
+                <div class="gauge-text">
+                    <div class="gauge-percent" id="gauge-percent-val">0.0%</div>
+                    <div class="gauge-label">Confidence</div>
+                </div>
+            </div>
+
+            <p style="color: var(--text-muted); font-size: 0.85rem;">
+                Based on ensemble model likelihood voting.
+            </p>
+        </div>
+
+        <!-- Prediction Explanation Engine -->
+        <div class="glass-card explanation-card">
+            <h3>
+                <svg style="width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;" viewBox="0 0 24 24">
+                    <path d="M12 20h9M3 20v-8a2 2 0 0 1 2-2h4M3 12h6M12 4v16M17 4v16"/>
+                </svg>
+                {% if record['prediction'] == 'Rain' %}
+                Rain Predicted Mainly Because:
+                {% else %}
+                No Rainfall Predicted Mainly Because:
+                {% endif %}
+            </h3>
+            <ul class="explanation-list">
+                {% for reason in explanation %}
+                <li>{{ reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <!-- Input Parameters Summary -->
+        <div class="glass-card inputs-summary-card">
+            <h3 style="text-align: left; margin-bottom: 1rem; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem;">
+                <svg style="width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:2;" viewBox="0 0 24 24">
+                    <path d="M4 6h16M4 12h16M4 18h7"/>
+                </svg>
+                Your Input Parameters
+            </h3>
+            
+            <div class="summary-grid">
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['pressure'] }}</div>
+                    <div class="summary-item-label">Pressure (hPa)</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['dewpoint'] }}°C</div>
+                    <div class="summary-item-label">Dew Point</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['humidity'] }}%</div>
+                    <div class="summary-item-label">Humidity</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['cloud'] }}%</div>
+                    <div class="summary-item-label">Cloud Cover</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['sunshine'] }}h</div>
+                    <div class="summary-item-label">Sunshine</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-item-val">{{ record['windspeed'] }}</div>
+                    <div class="summary-item-label">Wind Speed</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- User Feedback loop -->
+        <div class="glass-card feedback-card">
+            <h3 style="font-size: 1.1rem; margin-bottom: 0.5rem;">Help Train the System</h3>
+            <p style="color: var(--text-secondary); font-size: 0.85rem;">
+                Was this prediction accurate according to your local weather observations?
+            </p>
+            <div class="feedback-btn-group">
+                <button class="feedback-btn feedback-yes {% if record['actual_result'] == record['prediction'] %}active{% endif %}" onclick="submitFeedback('{{ record['prediction'] }}')">
+                    <svg style="width:1rem; height:1rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+                    </svg>
+                    Yes, Correct
+                </button>
+                <button class="feedback-btn feedback-no {% if record['actual_result'] and record['actual_result'] != record['prediction'] %}active{% endif %}" onclick="submitFeedback('{% if record['prediction'] == 'Rain' %}No Rain{% else %}Rain{% endif %}')">
+                    <svg style="width:1rem; height:1rem; fill:currentColor;" viewBox="0 0 24 24">
+                        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+                    </svg>
+                    No, Incorrect
+                </button>
+            </div>
+            <div id="feedback-status" style="font-size:0.8rem; margin-top:0.75rem; color:var(--accent-teal); display:none;">
+                Feedback updated. Thank you!
+            </div>
+        </div>
+
+        <div style="margin: 2rem 0; display: flex; justify-content: center; gap: 1rem;">
+            <a href="{{ url_for('predict') }}" class="btn-secondary">Test Another Scenario</a>
+            <a href="{{ url_for('dashboard') }}" class="btn-primary">View Dashboard</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Animate Gauge on page load
+    document.addEventListener("DOMContentLoaded", () => {
+        const confidence = parseFloat("{{ record['confidence'] }}");
+        const radius = 68;
+        const circumference = 2 * Math.PI * radius; // ~427.25
+        
+        const circle = document.getElementById('progress-circle');
+        const percentText = document.getElementById('gauge-percent-val');
+        
+        // Setup base offset
+        circle.style.strokeDasharray = circumference;
+        circle.style.strokeDashoffset = circumference;
+        
+        // Target offset
+        const targetOffset = circumference - (confidence / 100) * circumference;
+        
+        // Animate stroke
+        setTimeout(() => {
+            circle.style.strokeDashoffset = targetOffset;
+        }, 150);
+
+        // Animate counter text
+        let currentPercent = 0.0;
+        const duration = 1200; // ms
+        const steps = 60;
+        const increment = confidence / steps;
+        const stepTime = duration / steps;
+        
+        const counterInterval = setInterval(() => {
+            currentPercent += increment;
+            if (currentPercent >= confidence) {
+                currentPercent = confidence;
+                clearInterval(counterInterval);
+            }
+            percentText.innerText = currentPercent.toFixed(1) + "%";
+        }, stepTime);
+    });
+
+    // Submit user actual feedback
+    function submitFeedback(actualVal) {
+        fetch("/api/feedback/{{ record['id'] }}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ feedback: actualVal })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Toggle active classes
+                const yesBtn = document.querySelector('.feedback-yes');
+                const noBtn = document.querySelector('.feedback-no');
+                
+                const predVal = "{{ record['prediction'] }}";
+                
+                if (actualVal === predVal) {
+                    yesBtn.classList.add('active');
+                    noBtn.classList.remove('active');
+                } else {
+                    noBtn.classList.add('active');
+                    yesBtn.classList.remove('active');
+                }
+                
+                const status = document.getElementById('feedback-status');
+                status.style.display = 'block';
+                setTimeout(() => { status.style.display = 'none'; }, 2500);
+            }
+        })
+        .catch(err => console.error("Error submitting feedback:", err));
+    }
+</script>
+{% endblock %}

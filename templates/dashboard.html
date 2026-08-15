@@ -1,0 +1,451 @@
+{% extends 'base.html' %}
+
+{% block title %}AeroPredict - Analytics Dashboard{% endblock %}
+
+{% block content %}
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="container animate-fade-in" style="margin-top: 2rem; margin-bottom: 4rem;">
+    
+    <!-- Dashboard Header -->
+    <div class="dashboard-header">
+        <div class="dashboard-title-group">
+            <h1>Analytics Dashboard</h1>
+            <p style="color: var(--text-secondary); margin-top: 0.25rem;">
+                Monitoring platform performance, historical outputs, and machine learning diagnostics.
+            </p>
+        </div>
+        <div>
+            <!-- Export CSV Button -->
+            <a href="{{ url_for('export_csv') }}" class="btn-primary">
+                <svg style="width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:2;" viewBox="0 0 24 24">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
+                </svg>
+                Download History (CSV)
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Cards Grid -->
+    <section class="kpi-grid">
+        <!-- KPI 1 -->
+        <div class="glass-card kpi-card">
+            <div class="kpi-title">Total Predictions</div>
+            <div class="kpi-value" id="kpi-total">{{ total }}</div>
+        </div>
+        <!-- KPI 2 -->
+        <div class="glass-card kpi-card">
+            <div class="kpi-title">Rain Predictions</div>
+            <div class="kpi-value" style="color: #818cf8;">{{ rain_count }}</div>
+        </div>
+        <!-- KPI 3 -->
+        <div class="glass-card kpi-card">
+            <div class="kpi-title">No Rain Predictions</div>
+            <div class="kpi-value" style="color: #22d3ee;">{{ no_rain_count }}</div>
+        </div>
+        <!-- KPI 4 -->
+        <div class="glass-card kpi-card">
+            <div class="kpi-title">Average Confidence</div>
+            <div class="kpi-value">{{ avg_confidence }}%</div>
+        </div>
+        <!-- KPI 5 -->
+        <div class="glass-card kpi-card">
+            <div class="kpi-title">Feedback Accuracy</div>
+            <div class="kpi-value" style="color: var(--accent-teal);" id="kpi-accuracy">
+                {% if feedback_accuracy == 'N/A' %}
+                N/A
+                {% else %}
+                {{ feedback_accuracy }}%
+                {% endif %}
+            </div>
+            <span style="font-size: 0.75rem; color: var(--text-muted);">
+                Based on {{ feedback_total }} logged outcomes
+            </span>
+        </div>
+    </section>
+
+    <!-- Charts Grid Section -->
+    <section class="charts-grid">
+        
+        <!-- Chart A: Rain vs No Rain (Pie) -->
+        <div class="glass-card chart-card">
+            <h3>Rainfall Predictions Ratio</h3>
+            <div class="chart-container">
+                <canvas id="ratioChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart B: Last 10 Confidence Trend (Line) -->
+        <div class="glass-card chart-card">
+            <h3>Recent Predictions Confidence Trend</h3>
+            <div class="chart-container">
+                <canvas id="trendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart C: Feature Importance Analysis (Bar) -->
+        <div class="glass-card chart-card" style="grid-column: 1 / -1; height: 400px;">
+            <h3>Feature Importance Analysis (Random Forest Splits)</h3>
+            <div class="chart-container">
+                <canvas id="importanceChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart D: Prediction Distribution by Confidence (Bar) -->
+        <div class="glass-card chart-card" style="grid-column: 1 / -1; height: 350px;">
+            <h3>Prediction Confidence Level Distribution</h3>
+            <div class="chart-container">
+                <canvas id="distributionChart"></canvas>
+            </div>
+        </div>
+
+    </section>
+
+    <!-- History Log Table -->
+    <section class="glass-card" style="padding: 1.5rem;">
+        <div class="history-section-header">
+            <h3>Prediction History Log</h3>
+            <input type="text" class="search-input" id="tableSearch" placeholder="Search predictions..." onkeyup="searchTable()">
+        </div>
+
+        <div class="table-wrapper">
+            <table class="history-table" id="historyTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Time</th>
+                        <th>Atmosphere (Press / Hum / Cloud)</th>
+                        <th>Wind (Spd / Dir)</th>
+                        <th>Verdict</th>
+                        <th>Confidence</th>
+                        <th>Actual Outcome</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in history %}
+                    <tr id="row-{{ row['id'] }}">
+                        <td>#{{ row['id'] }}</td>
+                        <td>{{ row['prediction_time'] }}</td>
+                        <td>
+                            <span style="font-weight:500;">P:</span> {{ row['pressure'] }}hPa<br>
+                            <span style="font-weight:500;">H:</span> {{ row['humidity'] }}% / <span style="font-weight:500;">C:</span> {{ row['cloud'] }}%
+                        </td>
+                        <td>
+                            {{ row['windspeed'] }}km/h @ {{ row['winddirection'] }}°
+                        </td>
+                        <td>
+                            {% if row['prediction'] == 'Rain' %}
+                            <span class="badge badge-rain">Rain</span>
+                            {% else %}
+                            <span class="badge badge-norain">No Rain</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-weight:600; color:white;">{{ row['confidence'] }}%</td>
+                        <td>
+                            <!-- Interactive feedback selection inline -->
+                            <select onchange="updateRowFeedback({{ row['id'] }}, '{{ row['prediction'] }}', this.value)" style="background:rgba(0,0,0,0.2); border:1px solid var(--glass-border); border-radius:0.35rem; color:white; padding:0.25rem; font-size:0.8rem; outline:none; cursor:pointer;">
+                                <option value="" {% if not row['actual_result'] %}selected{% endif %}>Pending...</option>
+                                <option value="Rain" {% if row['actual_result'] == 'Rain' %}selected{% endif %}>Rain</option>
+                                <option value="No Rain" {% if row['actual_result'] == 'No Rain' %}selected{% endif %}>No Rain</option>
+                            </select>
+                            
+                            <!-- Small indicator badge -->
+                            {% if row['actual_result'] %}
+                                {% if row['actual_result'] == row['prediction'] %}
+                                <span class="badge feedback-badge-correct" style="margin-left:0.3rem;">Correct</span>
+                                {% else %}
+                                <span class="badge feedback-badge-incorrect" style="margin-left:0.3rem;">Incorrect</span>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn-danger" onclick="deleteRecord({{ row['id'] }})">Delete</button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                            No predictions logged yet. Fill out the <a href="{{ url_for('predict') }}" style="color:var(--accent-indigo); text-decoration:underline;">prediction form</a> to start.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<!-- Charts Rendering Script -->
+<script>
+    // Initialize chart instances globally to update later if needed
+    let ratioChart, trendChart, importanceChart, distributionChart;
+
+    // Fetch details and initialize charts on load
+    document.addEventListener("DOMContentLoaded", () => {
+        fetch('/api/analytics')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                renderRatioChart(data.pie);
+                renderTrendChart(data.trend);
+                renderImportanceChart(data.importances);
+                renderDistributionChart(data.distribution);
+            }
+        })
+        .catch(err => console.error("Error fetching analytics details:", err));
+    });
+
+    // Chart.js global theme configurations
+    Chart.defaults.color = '#9ca3af';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.font.size = 11;
+
+    function renderRatioChart(pieData) {
+        const ctx = document.getElementById('ratioChart').getContext('2d');
+        ratioChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['Rain predicted', 'No Rain predicted'],
+                datasets: [{
+                    data: [pieData.rain, pieData.no_rain],
+                    backgroundColor: ['rgba(99, 102, 241, 0.7)', 'rgba(6, 182, 212, 0.7)'],
+                    borderColor: ['rgba(99, 102, 241, 1)', 'rgba(6, 182, 212, 1)'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 15, padding: 15 }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderTrendChart(trendData) {
+        const ctx = document.getElementById('trendChart').getContext('2d');
+        
+        // Gradient background for line
+        const grad = ctx.createLinearGradient(0, 0, 0, 300);
+        grad.addColorStop(0, 'rgba(99, 102, 241, 0.4)');
+        grad.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
+
+        trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: trendData.labels,
+                datasets: [{
+                    label: 'Confidence level %',
+                    data: trendData.confidence,
+                    backgroundColor: grad,
+                    borderColor: '#6366f1',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: '#a5b4fc',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        min: 50,
+                        max: 100,
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderImportanceChart(importanceData) {
+        const ctx = document.getElementById('importanceChart').getContext('2d');
+        
+        const labels = Object.keys(importanceData).map(label => {
+            // Capitalize labels nicely
+            return label === 'dewpoint' ? 'Dew Point' : 
+                   label === 'winddirection' ? 'Wind Direction' : 
+                   label === 'windspeed' ? 'Wind Speed' : 
+                   label.charAt(0).toUpperCase() + label.slice(1);
+        });
+        const values = Object.values(importanceData).map(val => (val * 100).toFixed(2)); // convert to percentages
+
+        importanceChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Model Feature Importance Percentage (%)',
+                    data: values,
+                    backgroundColor: 'rgba(6, 182, 212, 0.65)',
+                    borderColor: '#06b6d4',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                indexAxis: 'y', // horizontal bar chart
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        title: { display: true, text: 'Importance (%)' },
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                    },
+                    y: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    function renderDistributionChart(distributionData) {
+        const ctx = document.getElementById('distributionChart').getContext('2d');
+        
+        const labels = Object.keys(distributionData).map(k => k + '%');
+        const values = Object.values(distributionData);
+
+        distributionChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Number of Predictions',
+                    data: values,
+                    backgroundColor: 'rgba(99, 102, 241, 0.65)',
+                    borderColor: '#6366f1',
+                    borderWidth: 1,
+                    borderRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        ticks: { stepSize: 1 },
+                        grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+    }
+
+    // Search function for history table
+    function searchTable() {
+        const input = document.getElementById('tableSearch');
+        const filter = input.value.toUpperCase();
+        const table = document.getElementById('historyTable');
+        const tr = table.getElementsByTagName('tr');
+
+        for (let i = 1; i < tr.length; i++) {
+            const tdId = tr[i].getElementsByTagName('td')[0];
+            const tdAtm = tr[i].getElementsByTagName('td')[2];
+            const tdVerdict = tr[i].getElementsByTagName('td')[4];
+            
+            if (tdId || tdAtm || tdVerdict) {
+                const txtValue = (tdId.textContent || tdId.innerText) + ' ' + 
+                                 (tdAtm.textContent || tdAtm.innerText) + ' ' + 
+                                 (tdVerdict.textContent || tdVerdict.innerText);
+                                 
+                if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                    tr[i].style.display = "";
+                } else {
+                    tr[i].style.display = "none";
+                }
+            }
+        }
+    }
+
+    // AJAX Delete record
+    function deleteRecord(id) {
+        if (!confirm("Are you sure you want to delete prediction record #" + id + "?")) return;
+
+        fetch("/api/delete/" + id, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Remove row from DOM
+                const row = document.getElementById("row-" + id);
+                row.remove();
+                
+                // Decrement total count
+                const totalKpi = document.getElementById("kpi-total");
+                if (totalKpi) {
+                    totalKpi.innerText = parseInt(totalKpi.innerText) - 1;
+                }
+                
+                // Reload analytics to refresh charts
+                refreshCharts();
+            }
+        })
+        .catch(err => console.error("Error deleting prediction:", err));
+    }
+
+    // AJAX Update feedback
+    function updateRowFeedback(id, predictionText, actualVal) {
+        fetch("/api/feedback/" + id, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ feedback: actualVal === "" ? null : actualVal })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Refresh full page or reload stats and badge. Refreshing page makes it instant for accuracy updates!
+                window.location.reload();
+            }
+        })
+        .catch(err => console.error("Error updating feedback:", err));
+    }
+
+    function refreshCharts() {
+        fetch('/api/analytics')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Ratio Chart
+                ratioChart.data.datasets[0].data = [data.pie.rain, data.pie.no_rain];
+                ratioChart.update();
+                
+                // Trend Chart
+                trendChart.data.labels = data.trend.labels;
+                trendChart.data.datasets[0].data = data.trend.confidence;
+                trendChart.update();
+
+                // Distribution Chart
+                distributionChart.data.datasets[0].data = Object.values(data.distribution);
+                distributionChart.update();
+            }
+        })
+        .catch(err => console.error("Error refreshing charts:", err));
+    }
+</script>
+{% endblock %}
